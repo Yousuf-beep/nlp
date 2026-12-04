@@ -517,6 +517,7 @@ class ClinicalNLP:
 
     # ---- 7. Treatment recommendations ------------------------------------------------
     _ACTIONS = [
+        ("AVOID", r"\b(?:avoid|avoiding|do not take|do not use|contraindicated)\b"),
         ("STOP", r"\b(?:discontinue|discontinued|stop|stopped|hold|held|d/c|cease|withdraw)\b"),
         ("INCREASE", r"\b(?:increase|increased|uptitrate|titrate up|double|escalate)\b"),
         ("DECREASE", r"\b(?:decrease|decreased|reduce|reduced|taper|wean|lower)\b"),
@@ -535,7 +536,12 @@ class ClinicalNLP:
         clause_split = re.compile(r";|,\s*(?=(?:and\s+)?(?:start|continue|stop|discontinue|increase|decrease|refer|order|check|follow|advise|recommend|repeat|obtain|schedule|hold)\b)|\s+and\s+(?=(?:start|continue|stop|discontinue|increase|decrease|refer|order|check|follow|advise|recommend|repeat|obtain|schedule|hold)\b)", re.I)
         for si, (a, b) in enumerate(sentences):
             section = self._section_at(sections, a)
+            if section not in ("Plan", "Assessment", "General"):
+                continue  # only plan-type sections carry treatment recommendations
             sent = text[a:b]
+            hdr = re.match(r"\s*[A-Za-z][A-Za-z /&-]{0,40}:\s*", sent)
+            if hdr and hdr.group().split(":")[0].strip().lower() in SECTION_HEADERS:
+                a, sent = a + hdr.end(), sent[hdr.end():]
             parts, cursor = [], 0
             for m in clause_split.finditer(sent):
                 parts.append((cursor, m.start()))
@@ -603,7 +609,27 @@ class ClinicalNLP:
                     out.append(it)
             return out
 
-        problems = dedupe([view(e) for e in ents if e["type"] == "DISEASE" and e["assertion"]["status"] in ("present", "possible")])
+        # document-level reconciliation: the Assessment's verdict on a disease overrides earlier mentions
+        final = {}
+        for e in ents:
+            if e["type"] == "DISEASE" and e["concept"] and e["assertion"]["experiencer"] == "patient":
+                k = e["concept"]["key"]
+                rank = 2 if e["section"] == "Assessment" else 1 if e["section"] == "Plan" else 0
+                if k not in final or rank >= final[k][0]:
+                    final[k] = (rank, e["assertion"]["status"])
+        avoided = {t["entity"] for p in recs if p["action"] == "AVOID" for t in p["targets"]}
+        seen_p, problems = set(), []
+        for e in ents:
+            if e["type"] != "DISEASE" or not e["concept"] or e["assertion"]["experiencer"] != "patient":
+                continue
+            k = e["concept"]["key"]
+            st = final[k][1]
+            if k in seen_p or st not in ("present", "possible"):
+                continue
+            seen_p.add(k)
+            v = view(e)
+            v["status"] = st
+            problems.append(v)
         history = dedupe([view(e) for e in ents if e["type"] in ("DISEASE", "TREATMENT") and e["assertion"]["status"] == "historical"])
         family = dedupe([view(e) for e in ents if e["type"] == "DISEASE" and e["assertion"]["experiencer"] == "family"])
         ruled_out = dedupe([view(e) for e in ents if e["type"] in ("DISEASE", "SYMPTOM") and e["assertion"]["status"] == "absent"])
@@ -611,7 +637,7 @@ class ClinicalNLP:
                            and e.get("context") != "allergy_reaction"])
         meds = []
         for e in ents:
-            if e["type"] != "MEDICATION" or e["assertion"]["status"] == "absent":
+            if e["type"] != "MEDICATION" or e["assertion"]["status"] == "absent" or e["id"] in avoided:
                 continue
             v = view(e)
             for r in rels:

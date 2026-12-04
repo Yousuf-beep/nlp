@@ -57,7 +57,7 @@ pre.json{background:#0b1720;color:#d6e6ef;border-radius:8px;padding:14px;max-hei
     <button data-page="history">Records</button>
     <button data-page="insights">Insights</button>
     <button data-page="terms">Terminology</button>
-    <button onclick="window.open('/api/docs')">API</button>
+    
   </nav>
 </header>
 <main>
@@ -79,7 +79,7 @@ pre.json{background:#0b1720;color:#d6e6ef;border-radius:8px;padding:14px;max-hei
       <div class="tabs" id="tabs">
         <button class="on" data-tab="annotated">Annotated note</button><button data-tab="summary">Clinical summary</button>
         <button data-tab="entities">Entities &amp; codes</button><button data-tab="relations">Relations</button>
-        <button data-tab="plan">Recommendations</button><button data-tab="fhir">FHIR R4</button><button data-tab="trace">Pipeline</button>
+        <button data-tab="plan">Recommendations</button><button data-tab="fhir">FHIR R4</button>
       </div>
       <div id="out"><div class="empty">Load a sample or paste a note, then select <b>Analyze note</b>.</div></div>
     </div>
@@ -119,7 +119,7 @@ function kpis(){const s=R.summary,c=R.metrics.counts;return `<div class="kpis">
  <div class="kpi"><b>${s.medications.length}</b><span>Medications</span></div><div class="kpi"><b>${s.allergies.length}</b><span>Allergies</span></div>
  <div class="kpi"><b>${R.recommendations.length}</b><span>Recommendations</span></div><div class="kpi"><b>${Math.round((R.metrics.coded_ratio||0)*100)}%</b><span>Coded</span></div></div>`;}
 function annotated(){const t=R.text;let h="",i=0;const ents=R.entities.slice().sort((a,b)=>a.start-b.start);
-  for(const e of ents){if(e.start<i)continue;h+=esc(t.slice(i,e.start));
+  for(const e of ents.filter(x=>COLORS[x.type])){if(e.start<i)continue;h+=esc(t.slice(i,e.start));
    const tip=`${e.type} · ${e.assertion.status}${e.concept?" · "+e.concept.name+" · "+Object.entries(e.concept.codes).map(([s,v])=>s+" "+v).join(", "):""}`;
    h+=`<mark class="${e.assertion.status}" style="border-color:${color(e.type)};background:color-mix(in srgb, ${color(e.type)} 10%, transparent)" title="${esc(tip)}">${esc(t.slice(e.start,e.end))}</mark>`;i=e.end;}
   h+=esc(t.slice(i));
@@ -134,12 +134,12 @@ function summary(){const s=R.summary;const li=(arr,f)=>arr.length?`<ul>${arr.map
   <div class="card"><h2>Symptoms</h2>${li(s.symptoms,p=>`<li>${esc(p.name)} ${p.status!=="present"?st(p.status):""} ${codes(p)}</li>`)}</div>
   <div class="card"><h2>Negated / ruled out</h2>${li(s.ruled_out,p=>`<li>${esc(p.name)}</li>`)}</div>
   <div class="card"><h2>Past &amp; family history</h2>${li(s.past_history,p=>`<li>${esc(p.name)} ${st("historical")}</li>`)}${li(s.family_history,p=>`<li>${esc(p.name)} ${st("family")}</li>`)}</div></div>`;}
-function entities(){const rows=R.entities.map(e=>`<tr><td>${e.id}</td><td><b>${esc(e.text)}</b></td><td>${tag(e.type)}</td><td>${["DOSAGE","ROUTE","FREQUENCY","DURATION"].includes(e.type)?"":st(e.assertion.status)}</td>
-  <td>${e.concept?esc(e.concept.name):""}</td><td>${["DOSAGE","ROUTE","FREQUENCY","DURATION"].includes(e.type)?"":codes(e.concept)}</td><td>${esc(e.section)}</td><td>${esc(e.source)}${e.concept?` · ${esc(e.concept.match)}`:""}</td><td>${e.confidence}</td></tr>`).join("");
-  return `<table><thead><tr><th>ID</th><th>Mention</th><th>Type</th><th>Assertion</th><th>Normalized concept</th><th>Codes</th><th>Section</th><th>Method</th><th>Conf.</th></tr></thead><tbody>${rows}</tbody></table>`;}
+function entities(){const rows=R.entities.filter(e=>COLORS[e.type]).map(e=>`<tr><td><b>${esc(e.text)}</b></td><td>${tag(e.type)}</td><td>${["DOSAGE","ROUTE","FREQUENCY","DURATION"].includes(e.type)?"":st(e.assertion.status)}</td>
+  <td>${e.concept?esc(e.concept.name):""}</td><td>${["DOSAGE","ROUTE","FREQUENCY","DURATION"].includes(e.type)?"":codes(e.concept)}</td><td>${esc(e.section)}</td></tr>`).join("");
+  return `<table><thead><tr><th>Mention</th><th>Type</th><th>Status</th><th>Concept</th><th>Codes</th><th>Section</th></tr></thead><tbody>${rows}</tbody></table>`;}
 function relations(){const by=Object.fromEntries(R.entities.map(e=>[e.id,e]));
-  const rows=R.relations.map(r=>`<tr><td>${tag(by[r.head].type)} ${esc(by[r.head].text)}</td><td><b>${esc(r.type)}</b></td><td>${tag(by[r.tail].type)} ${esc(by[r.tail].text)}</td><td>${r.confidence}</td><td class="muted">${esc(r.evidence)}</td></tr>`).join("");
-  return R.relations.length?`<table><thead><tr><th>Head</th><th>Relation</th><th>Tail</th><th>Conf.</th><th>Evidence</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty">No relations found</div>';}
+  const rows=R.relations.filter(r=>!r.type.startsWith("has_")).map(r=>`<tr><td>${tag(by[r.head].type)} ${esc(by[r.head].text)}</td><td><b>${esc(r.type)}</b></td><td>${tag(by[r.tail].type)} ${esc(by[r.tail].text)}</td><td class="muted">${r.confidence>=0.75?"Stated in note":"Inferred (knowledge base)"}</td></tr>`).join("");
+  return R.relations.length?`<table><thead><tr><th>Head</th><th>Relation</th><th>Tail</th><th>Basis</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty">No relations found</div>';}
 function plan(){if(!R.recommendations.length)return '<div class="empty">No treatment recommendations found</div>';
   return `<table><thead><tr><th>Action</th><th>Target</th><th>Reason</th><th>Timing / referral</th><th>Source text</th></tr></thead><tbody>${R.recommendations.map(p=>`<tr>
   <td><span class="act">${esc(p.action.replace("_"," "))}</span>${p.priority==="urgent"?' <span class="st absent">urgent</span>':""}</td>
