@@ -1,0 +1,3 @@
+fastapi>=0.110
+rapidfuzz>=3.0
+psycopg[binary]>=3.2

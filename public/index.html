@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curanote · Clinical Note Intelligence</title>
+<style>
+:root{--bg:#f4f6f8;--panel:#fff;--ink:#14212b;--muted:#5d6b78;--line:#dde3e9;--accent:#0f766e;--accent-2:#115e59;
+--DISEASE:#c2410c;--SYMPTOM:#b45309;--MEDICATION:#1d4ed8;--ALLERGEN:#7e22ce;--TREATMENT:#15803d;--TEST:#0e7490;--ATTR:#64748b}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:14px;padding:12px 24px;background:#0b2530;color:#fff}
+header .logo{width:30px;height:30px;border-radius:8px;background:var(--accent);display:grid;place-items:center;font-weight:700}
+header h1{font-size:17px;margin:0;font-weight:600}header small{color:#9fb4bf}
+header nav{margin-left:auto;display:flex;gap:4px}header nav button{background:none;border:0;color:#cfdde4;padding:7px 12px;border-radius:6px;cursor:pointer;font:inherit}
+header nav button.on,header nav button:hover{background:#163946;color:#fff}
+main{padding:20px 24px;max-width:1500px;margin:0 auto}
+.grid{display:grid;grid-template-columns:minmax(340px,5fr) 7fr;gap:18px}@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px}
+textarea{width:100%;min-height:420px;border:1px solid var(--line);border-radius:8px;padding:12px;font:13px/1.55 ui-monospace,Consolas,monospace;resize:vertical;color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+select,input[type=text]{border:1px solid var(--line);border-radius:7px;padding:7px 9px;font:inherit;background:#fff}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:7px;padding:9px 18px;font:inherit;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--accent-2)}.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:500}
+label.chk{display:flex;gap:6px;align-items:center;color:var(--muted)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-4px 0 14px;flex-wrap:wrap}
+.tabs button{background:none;border:0;padding:8px 12px;cursor:pointer;color:var(--muted);font:inherit;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--accent);border-color:var(--accent);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}.kpi{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font-size:20px}.kpi span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.note{white-space:pre-wrap;font:13px/1.9 ui-monospace,Consolas,monospace;border:1px solid var(--line);border-radius:8px;padding:14px;max-height:620px;overflow:auto}
+mark{background:none;border-bottom:2px solid;padding:1px 2px;border-radius:3px;cursor:help;color:inherit}
+mark.absent{text-decoration:line-through;opacity:.7}mark.possible{border-bottom-style:dashed}mark.family,mark.historical{border-bottom-style:dotted}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:10px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600;font-size:12px}
+.tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;color:#fff}
+.st{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;border:1px solid var(--line);color:var(--muted)}
+.st.present{color:#166534;border-color:#bbf7d0;background:#f0fdf4}.st.absent{color:#991b1b;border-color:#fecaca;background:#fef2f2}.st.possible{color:#92400e;border-color:#fde68a;background:#fffbeb}
+.code{font:12px ui-monospace,Consolas,monospace;background:#f1f5f9;border-radius:4px;padding:1px 5px;margin-right:4px;white-space:nowrap}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.sum{grid-template-columns:1fr}}
+.sum .card{padding:12px}.sum ul{margin:0;padding-left:18px}.sum li{margin:4px 0}
+.alert{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:8px;padding:8px 12px;margin-bottom:8px}
+.ok{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:8px;padding:8px 12px;margin-bottom:8px}
+.act{font-weight:700;font-size:11px;letter-spacing:.04em;padding:2px 7px;border-radius:5px;background:#e0f2f1;color:var(--accent-2)}
+pre.json{background:#0b1720;color:#d6e6ef;border-radius:8px;padding:14px;max-height:600px;overflow:auto;font-size:12px}
+.muted{color:var(--muted)}.empty{color:var(--muted);text-align:center;padding:50px 0}
+.bar{height:8px;background:var(--accent);border-radius:4px}
+.hidden{display:none}.spin{opacity:.6;pointer-events:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">C</div>
+  <div><h1>Curanote</h1><small>Clinical note intelligence · NER · relations · terminology mapping</small></div>
+  <nav>
+    <button class="on" data-page="workspace">Workspace</button>
+    <button data-page="history">Records</button>
+    <button data-page="insights">Insights</button>
+    <button data-page="terms">Terminology</button>
+    <button onclick="window.open('/api/docs')">API</button>
+  </nav>
+</header>
+<main>
+<section id="page-workspace">
+  <div class="grid">
+    <div class="card">
+      <h2>Clinical note</h2>
+      <div class="row" style="margin:0 0 10px"><select id="sample"><option value="">Load a sample note…</option></select>
+        <input type="text" id="title" placeholder="Title (optional)" style="flex:1"></div>
+      <textarea id="note" placeholder="Paste an unstructured clinical note (HPI, PMH, medications, allergies, assessment, plan)…"></textarea>
+      <div class="row">
+        <button class="btn" id="run">Analyze note</button>
+        <label class="chk"><input type="checkbox" id="deid" checked> Mask PHI</label>
+        <label class="chk"><input type="checkbox" id="save" checked> Save to records</label>
+        <span id="status" class="muted"></span>
+      </div>
+    </div>
+    <div class="card" id="results">
+      <div class="tabs" id="tabs">
+        <button class="on" data-tab="annotated">Annotated note</button><button data-tab="summary">Clinical summary</button>
+        <button data-tab="entities">Entities &amp; codes</button><button data-tab="relations">Relations</button>
+        <button data-tab="plan">Recommendations</button><button data-tab="fhir">FHIR R4</button><button data-tab="trace">Pipeline</button>
+      </div>
+      <div id="out"><div class="empty">Load a sample or paste a note, then select <b>Analyze note</b>.</div></div>
+    </div>
+  </div>
+</section>
+<section id="page-history" class="hidden"><div class="card"><h2>Saved analyses</h2><div id="history"></div></div></section>
+<section id="page-insights" class="hidden"><div id="insights"></div></section>
+<section id="page-terms" class="hidden"><div class="card"><h2>Terminology browser</h2>
+  <div class="row" style="margin:0 0 12px"><input type="text" id="tq" placeholder="Search a term, abbreviation or code (e.g. HTN, metformin, I10, 4548-4)" style="flex:1">
+  <select id="tt"><option value="">All types</option><option>DISEASE</option><option>SYMPTOM</option><option>MEDICATION</option><option>ALLERGEN</option><option>TREATMENT</option><option>TEST</option></select></div>
+  <div id="terms"></div></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const COLORS={DISEASE:"--DISEASE",SYMPTOM:"--SYMPTOM",MEDICATION:"--MEDICATION",ALLERGEN:"--ALLERGEN",TREATMENT:"--TREATMENT",TEST:"--TEST"};
+const color=t=>`var(${COLORS[t]||"--ATTR"})`;
+let R=null, tab="annotated", samples=[];
+async function api(path,opt={}){const r=await fetch(path,{headers:{"Content-Type":"application/json"},...opt});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).detail||r.statusText);return r.json();}
+const codes=c=>c?Object.entries(c.codes||{}).map(([s,v])=>`<span class="code" title="${esc(s)}">${esc(s)} ${esc(v)}</span>`).join(""):'<span class="muted">unmapped</span>';
+const st=s=>`<span class="st ${esc(s)}">${esc(s)}</span>`;
+const tag=t=>`<span class="tag" style="background:${color(t)}">${esc(t)}</span>`;
+
+document.querySelectorAll("header nav button[data-page]").forEach(b=>b.onclick=()=>{document.querySelectorAll("header nav button").forEach(x=>x.classList.remove("on"));b.classList.add("on");
+  document.querySelectorAll("main>section").forEach(s=>s.classList.add("hidden"));$("#page-"+b.dataset.page).classList.remove("hidden");
+  if(b.dataset.page==="history")loadHistory();if(b.dataset.page==="insights")loadInsights();});
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#tabs button").forEach(x=>x.classList.remove("on"));b.classList.add("on");tab=b.dataset.tab;render();});
+
+api("/api/samples").then(s=>{samples=s;s.forEach(x=>$("#sample").insertAdjacentHTML("beforeend",`<option value="${x.id}">${esc(x.title)}</option>`));});
+$("#sample").onchange=e=>{const s=samples.find(x=>x.id===e.target.value);if(s){$("#note").value=s.text;$("#title").value=s.title;}};
+$("#run").onclick=async()=>{const text=$("#note").value.trim();if(text.length<3)return;$("#run").classList.add("spin");$("#status").textContent="Analyzing…";
+  try{R=await api("/api/analyze",{method:"POST",body:JSON.stringify({text,title:$("#title").value||null,save:$("#save").checked,deidentify:$("#deid").checked})});
+  $("#status").textContent=`Done in ${R.metrics.total_ms} ms`+(R.id?` · saved as record #${R.id}`:"");render();}catch(e){$("#status").textContent="Error: "+e.message;}
+  $("#run").classList.remove("spin");};
+
+function kpis(){const s=R.summary,c=R.metrics.counts;return `<div class="kpis">
+ <div class="kpi"><b>${s.problems.length}</b><span>Active problems</span></div><div class="kpi"><b>${s.symptoms.length}</b><span>Symptoms</span></div>
+ <div class="kpi"><b>${s.medications.length}</b><span>Medications</span></div><div class="kpi"><b>${s.allergies.length}</b><span>Allergies</span></div>
+ <div class="kpi"><b>${R.recommendations.length}</b><span>Recommendations</span></div><div class="kpi"><b>${Math.round((R.metrics.coded_ratio||0)*100)}%</b><span>Coded</span></div></div>`;}
+function annotated(){const t=R.text;let h="",i=0;const ents=R.entities.slice().sort((a,b)=>a.start-b.start);
+  for(const e of ents){if(e.start<i)continue;h+=esc(t.slice(i,e.start));
+   const tip=`${e.type} · ${e.assertion.status}${e.concept?" · "+e.concept.name+" · "+Object.entries(e.concept.codes).map(([s,v])=>s+" "+v).join(", "):""}`;
+   h+=`<mark class="${e.assertion.status}" style="border-color:${color(e.type)};background:color-mix(in srgb, ${color(e.type)} 10%, transparent)" title="${esc(tip)}">${esc(t.slice(e.start,e.end))}</mark>`;i=e.end;}
+  h+=esc(t.slice(i));
+  const lg=Object.keys(COLORS).map(k=>`<span><i style="background:${color(k)}"></i>${k}</span>`).join("")+'<span><i style="background:var(--ATTR)"></i>DOSE / ROUTE / FREQ</span><span><s>negated</s></span><span style="text-decoration:underline dashed">possible</span>';
+  return kpis()+`<div class="legend">${lg}</div><div class="note">${h}</div>`;}
+function summary(){const s=R.summary;const li=(arr,f)=>arr.length?`<ul>${arr.map(f).join("")}</ul>`:'<p class="muted">None documented</p>';
+  const alerts=s.alerts.map(a=>`<div class="alert">⚠ ${esc(a)}</div>`).join("");
+  return kpis()+alerts+`<div class="sum">
+  <div class="card"><h2>Problem list</h2>${li(s.problems,p=>`<li><b>${esc(p.name)}</b> ${p.status!=="present"?st(p.status):""}<br>${codes(p)}</li>`)}</div>
+  <div class="card"><h2>Medications</h2>${li(s.medications,m=>`<li><b>${esc(m.name)}</b> ${esc([m.dosage,m.route,m.frequency,m.duration].filter(Boolean).join(" "))}<br>${codes(m)}${m.indications.length?`<div class="muted">for ${esc(m.indications.join(", "))}</div>`:""}${m.adverse_effects.length?`<div style="color:#9a3412">ADE: ${esc(m.adverse_effects.join(", "))}</div>`:""}</li>`)}</div>
+  <div class="card"><h2>Allergies</h2>${s.nkda?'<div class="ok">No known drug allergies (NKDA)</div>':""}${li(s.allergies,a=>`<li><b>${esc(a.name)}</b>${a.reactions.length?" → "+esc(a.reactions.join(", ")):""}<br>${codes(a)}</li>`)}</div>
+  <div class="card"><h2>Symptoms</h2>${li(s.symptoms,p=>`<li>${esc(p.name)} ${p.status!=="present"?st(p.status):""} ${codes(p)}</li>`)}</div>
+  <div class="card"><h2>Negated / ruled out</h2>${li(s.ruled_out,p=>`<li>${esc(p.name)}</li>`)}</div>
+  <div class="card"><h2>Past &amp; family history</h2>${li(s.past_history,p=>`<li>${esc(p.name)} ${st("historical")}</li>`)}${li(s.family_history,p=>`<li>${esc(p.name)} ${st("family")}</li>`)}</div></div>`;}
+function entities(){const rows=R.entities.map(e=>`<tr><td>${e.id}</td><td><b>${esc(e.text)}</b></td><td>${tag(e.type)}</td><td>${["DOSAGE","ROUTE","FREQUENCY","DURATION"].includes(e.type)?"":st(e.assertion.status)}</td>
+  <td>${e.concept?esc(e.concept.name):""}</td><td>${["DOSAGE","ROUTE","FREQUENCY","DURATION"].includes(e.type)?"":codes(e.concept)}</td><td>${esc(e.section)}</td><td>${esc(e.source)}${e.concept?` · ${esc(e.concept.match)}`:""}</td><td>${e.confidence}</td></tr>`).join("");
+  return `<table><thead><tr><th>ID</th><th>Mention</th><th>Type</th><th>Assertion</th><th>Normalized concept</th><th>Codes</th><th>Section</th><th>Method</th><th>Conf.</th></tr></thead><tbody>${rows}</tbody></table>`;}
+function relations(){const by=Object.fromEntries(R.entities.map(e=>[e.id,e]));
+  const rows=R.relations.map(r=>`<tr><td>${tag(by[r.head].type)} ${esc(by[r.head].text)}</td><td><b>${esc(r.type)}</b></td><td>${tag(by[r.tail].type)} ${esc(by[r.tail].text)}</td><td>${r.confidence}</td><td class="muted">${esc(r.evidence)}</td></tr>`).join("");
+  return R.relations.length?`<table><thead><tr><th>Head</th><th>Relation</th><th>Tail</th><th>Conf.</th><th>Evidence</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty">No relations found</div>';}
+function plan(){if(!R.recommendations.length)return '<div class="empty">No treatment recommendations found</div>';
+  return `<table><thead><tr><th>Action</th><th>Target</th><th>Reason</th><th>Timing / referral</th><th>Source text</th></tr></thead><tbody>${R.recommendations.map(p=>`<tr>
+  <td><span class="act">${esc(p.action.replace("_"," "))}</span>${p.priority==="urgent"?' <span class="st absent">urgent</span>':""}</td>
+  <td>${p.targets.map(t=>`<div><b>${esc(t.name)}</b> ${esc([t.dosage,t.route,t.frequency,t.duration].filter(Boolean).join(" "))}<br>${codes(t)}</div>`).join("")||'<span class="muted">—</span>'}</td>
+  <td>${p.reasons.map(x=>esc(x.name)).join(", ")||'<span class="muted">—</span>'}</td><td>${esc([p.timing,p.referral].filter(Boolean).join(" · "))||'<span class="muted">—</span>'}</td><td class="muted">${esc(p.text)}</td></tr>`).join("")}</tbody></table>`;}
+async function fhir(){const b=await api("/api/fhir",{method:"POST",body:JSON.stringify({text:R.text,save:false,deidentify:false})});
+  const url=URL.createObjectURL(new Blob([JSON.stringify(b,null,2)],{type:"application/fhir+json"}));
+  return `<div class="row" style="margin:0 0 10px"><a class="btn" href="${url}" download="curanote-bundle.json">Download FHIR Bundle</a><span class="muted">${b.entry.length} resources · ${[...new Set(b.entry.map(e=>e.resource.resourceType))].join(", ")}</span></div><pre class="json">${esc(JSON.stringify(b,null,2))}</pre>`;}
+function trace(){const t=R.metrics.timings_ms,max=Math.max(...Object.values(t),0.01);
+  return `<table><thead><tr><th>Stage</th><th style="width:50%"></th><th>ms</th></tr></thead><tbody>${Object.entries(t).map(([k,v])=>`<tr><td>${esc(k)}</td><td><div class="bar" style="width:${Math.max(2,v/max*100)}%"></div></td><td>${v}</td></tr>`).join("")}</tbody></table>
+  <p class="muted">Sections: ${R.sections.map(s=>esc(s.name)).join(" → ")} · ${R.sentence_count} sentences · PHI masked: ${R.phi.length} · engine v${esc(R.engine_version)}</p>`;}
+async function render(){if(!R)return;const m={annotated,summary,entities,relations,plan,fhir,trace};$("#out").innerHTML=await m[tab]();}
+
+async function loadHistory(){const rows=await api("/api/analyses");$("#history").innerHTML=rows.length?`<table><thead><tr><th>#</th><th>Title</th><th>Created (UTC)</th><th>Problems</th><th>Meds</th><th>Allergies</th><th>Entities</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.id}</td><td><b>${esc(r.title)}</b></td><td>${esc(r.created_at)}</td><td>${r.problems}</td><td>${r.medications}</td><td>${r.allergies}</td><td>${r.entities}</td>
+  <td><button class="btn ghost" onclick="openRec(${r.id})">Open</button> <a class="btn ghost" href="/api/analyses/${r.id}/fhir" target="_blank">FHIR</a> <button class="btn ghost" onclick="delRec(${r.id})">Delete</button></td></tr>`).join("")}</tbody></table>`:'<div class="empty">No saved analyses yet</div>';}
+async function openRec(id){R=await api("/api/analyses/"+id);$("#note").value=R.text;$("#title").value=R.title;document.querySelector('[data-page="workspace"]').click();render();}
+async function delRec(id){if(confirm("Delete record #"+id+"?")){await api("/api/analyses/"+id,{method:"DELETE"});loadHistory();}}
+async function loadInsights(){const s=await api("/api/stats");const block=(t,a)=>{const max=Math.max(1,...a.map(x=>x.documents));return `<div class="card"><h2>${t}</h2>${a.length?`<table>${a.map(x=>`<tr><td style="width:45%">${esc(x.name)}</td><td><div class="bar" style="width:${x.documents/max*100}%"></div></td><td>${x.documents}</td></tr>`).join("")}</table>`:'<p class="muted">No data yet</p>'}</div>`;};
+  $("#insights").innerHTML=`<div class="kpis" style="grid-template-columns:repeat(2,1fr)"><div class="kpi"><b>${s.documents}</b><span>Documents analysed</span></div><div class="kpi"><b>${esc(s.backend)}</b><span>Database</span></div></div><div class="sum">${block("Top problems",s.top_problems)}${block("Top medications",s.top_medications)}${block("Top symptoms",s.top_symptoms)}${block("Top allergens",s.top_allergens)}</div>`;}
+let tq;$("#tq").oninput=()=>{clearTimeout(tq);tq=setTimeout(searchTerms,200)};$("#tt").onchange=searchTerms;
+async function searchTerms(){const q=$("#tq").value.trim();if(q.length<2){$("#terms").innerHTML="";return;}const r=await api(`/api/terminology?q=${encodeURIComponent(q)}&type=${$("#tt").value}`);
+  $("#terms").innerHTML=r.length?`<table><thead><tr><th>Concept</th><th>Type</th><th>Codes</th><th>Synonyms / abbreviations</th></tr></thead><tbody>${r.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${tag(c.type)}</td><td>${codes(c)}</td><td class="muted">${esc([...c.synonyms,...c.abbreviations].join(", "))}</td></tr>`).join("")}</tbody></table>`:'<div class="empty">No matching concepts</div>';}
+</script>
+</body>
+</html>
